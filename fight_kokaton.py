@@ -13,9 +13,9 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 def check_bound(obj_rct: pg.Rect) -> tuple[bool, bool]:
     """
-    オブジェクトが画面内or画面外を判定し，真理値タプルを返す関数
-    引数：こうかとんや爆弾，ビームなどのRect
-    戻り値：横方向，縦方向のはみ出し判定結果（画面内：True／画面外：False）
+    オブジェクトが画面内か画面外かを判定する
+    引数：オブジェクトのRect
+    戻り値：横方向，縦方向の判定結果
     """
     yoko, tate = True, True
     if obj_rct.left < 0 or WIDTH < obj_rct.right:
@@ -111,7 +111,7 @@ class Beam:
 
     def update(self, screen: pg.Surface):
         """
-        ビームを速度ベクトルself.vx, self.vyに基づき移動させる
+        ビームを速度ベクトルに基づき移動させる
         引数 screen：画面Surface
         """
         if check_bound(self.rct) == (True, True):
@@ -138,7 +138,7 @@ class Bomb:
 
     def update(self, screen: pg.Surface):
         """
-        爆弾を速度ベクトルself.vx, self.vyに基づき移動させる
+        爆弾を速度ベクトルに基づき移動させる
         引数 screen：画面Surface
         """
         yoko, tate = check_bound(self.rct)
@@ -163,7 +163,9 @@ class Score:
         self.fonto = pg.font.Font(None, 50)
         self.color = (0, 0, 255)
         self.value = 0
-        self.img = self.fonto.render(f"Score: {self.value}", 0, self.color)
+        self.img = self.fonto.render(
+            f"Score: {self.value}", 0, self.color
+        )
         self.rct = self.img.get_rect()
         self.rct.center = (100, HEIGHT-50)
 
@@ -172,7 +174,9 @@ class Score:
         現在のスコアを画面に表示する
         引数 screen：画面Surface
         """
-        self.img = self.fonto.render(f"Score: {self.value}", 0, self.color)
+        self.img = self.fonto.render(
+            f"Score: {self.value}", 0, self.color
+        )
         screen.blit(self.img, self.rct)
 
 
@@ -182,8 +186,11 @@ def main():
     bg_img = pg.image.load("fig/pg_bg.jpg")
 
     bird = Bird((300, 200))
-    bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
-    beam = None
+    bombs = [
+        Bomb((255, 0, 0), 10)
+        for _ in range(NUM_OF_BOMBS)
+    ]
+    beams = []
     score = Score()
 
     clock = pg.time.Clock()
@@ -196,20 +203,24 @@ def main():
 
             # スペースキー押下でビームを生成
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                beam = Beam(bird)
+                beams.append(Beam(bird))
 
         screen.blit(bg_img, [0, 0])
 
         for i, bomb in enumerate(bombs):
 
             # ビームと爆弾の衝突判定
-            if beam is not None:
-                if beam.rct.colliderect(bomb.rct):
-                    bombs[i] = None
-                    beam = None
-                    bird.change_img(6, screen)
-                    score.value += 1
-                    continue
+            for j, beam in enumerate(beams):
+                if beam is not None:
+                    if beam.rct.colliderect(bomb.rct):
+                        bombs[i] = None
+                        beams[j] = None
+                        bird.change_img(6, screen)
+                        score.value += 1
+                        break
+
+            if bombs[i] is None:
+                continue
 
             # こうかとんと爆弾の衝突判定
             if bird.rct.colliderect(bomb.rct):
@@ -225,14 +236,24 @@ def main():
                 return
 
         # 消滅した爆弾をリストから除外
-        bombs = [bomb for bomb in bombs if bomb is not None]
+        bombs = [
+            bomb for bomb in bombs
+            if bomb is not None
+        ]
+
+        # 消滅したビームと画面外のビームを除外
+        beams = [
+            beam for beam in beams
+            if beam is not None
+            and check_bound(beam.rct) == (True, True)
+        ]
 
         # こうかとんの位置更新
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
 
         # ビームの位置更新
-        if beam is not None:
+        for beam in beams:
             beam.update(screen)
 
         # 爆弾の位置更新
