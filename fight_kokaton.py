@@ -7,7 +7,7 @@ import pygame as pg
 
 WIDTH = 1100  # ゲームウィンドウの幅
 HEIGHT = 650  # ゲームウィンドウの高さ
-NUM_OF_BOMBS = 5 #個数
+NUM_OF_BOMBS = 5  # 爆弾の数
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -29,23 +29,25 @@ class Bird:
     """
     ゲームキャラクター（こうかとん）に関するクラス
     """
-    delta = {  # 押下キーと移動量の辞書
+    delta = {
         pg.K_UP: (0, -5),
         pg.K_DOWN: (0, +5),
         pg.K_LEFT: (-5, 0),
         pg.K_RIGHT: (+5, 0),
     }
+
     img0 = pg.transform.rotozoom(pg.image.load("fig/3.png"), 0, 0.9)
-    img = pg.transform.flip(img0, True, False)  # デフォルトのこうかとん（右向き）
-    imgs = {  # 0度から反時計回りに定義
-        (+5, 0): img,  # 右
-        (+5, -5): pg.transform.rotozoom(img, 45, 0.9),  # 右上
-        (0, -5): pg.transform.rotozoom(img, 90, 0.9),  # 上
-        (-5, -5): pg.transform.rotozoom(img0, -45, 0.9),  # 左上
-        (-5, 0): img0,  # 左
-        (-5, +5): pg.transform.rotozoom(img0, 45, 0.9),  # 左下
-        (0, +5): pg.transform.rotozoom(img, -90, 0.9),  # 下
-        (+5, +5): pg.transform.rotozoom(img, -45, 0.9),  # 右下
+    img = pg.transform.flip(img0, True, False)
+
+    imgs = {
+        (+5, 0): img,
+        (+5, -5): pg.transform.rotozoom(img, 45, 0.9),
+        (0, -5): pg.transform.rotozoom(img, 90, 0.9),
+        (-5, -5): pg.transform.rotozoom(img0, -45, 0.9),
+        (-5, 0): img0,
+        (-5, +5): pg.transform.rotozoom(img0, 45, 0.9),
+        (0, +5): pg.transform.rotozoom(img, -90, 0.9),
+        (+5, +5): pg.transform.rotozoom(img, -45, 0.9),
     }
 
     def __init__(self, xy: tuple[int, int]):
@@ -63,7 +65,9 @@ class Bird:
         引数1 num：こうかとん画像ファイル名の番号
         引数2 screen：画面Surface
         """
-        self.img = pg.transform.rotozoom(pg.image.load(f"fig/{num}.png"), 0, 0.9)
+        self.img = pg.transform.rotozoom(
+            pg.image.load(f"fig/{num}.png"), 0, 0.9
+        )
         screen.blit(self.img, self.rct)
 
     def update(self, key_lst: list[bool], screen: pg.Surface):
@@ -73,15 +77,20 @@ class Bird:
         引数2 screen：画面Surface
         """
         sum_mv = [0, 0]
+
         for k, mv in __class__.delta.items():
             if key_lst[k]:
                 sum_mv[0] += mv[0]
                 sum_mv[1] += mv[1]
+
         self.rct.move_ip(sum_mv)
+
         if check_bound(self.rct) != (True, True):
             self.rct.move_ip(-sum_mv[0], -sum_mv[1])
+
         if not (sum_mv[0] == 0 and sum_mv[1] == 0):
             self.img = __class__.imgs[tuple(sum_mv)]
+
         screen.blit(self.img, self.rct)
 
 
@@ -92,7 +101,7 @@ class Beam:
     def __init__(self, bird: "Bird"):
         """
         ビーム画像Surfaceを生成する
-        引数 bird：ビームを放つこうかとん（Birdインスタンス）
+        引数 bird：ビームを放つこうかとん
         """
         self.img = pg.image.load("fig/beam.png")
         self.rct = self.img.get_rect()
@@ -108,6 +117,7 @@ class Beam:
         if check_bound(self.rct) == (True, True):
             self.rct.move_ip(self.vx, self.vy)
             screen.blit(self.img, self.rct)
+
 
 class Bomb:
     """
@@ -132,11 +142,37 @@ class Bomb:
         引数 screen：画面Surface
         """
         yoko, tate = check_bound(self.rct)
+
         if not yoko:
             self.vx *= -1
         if not tate:
             self.vy *= -1
+
         self.rct.move_ip(self.vx, self.vy)
+        screen.blit(self.img, self.rct)
+
+
+class Score:
+    """
+    撃ち落とした爆弾の数を表示するクラス
+    """
+    def __init__(self):
+        """
+        スコア表示用のSurfaceを生成する
+        """
+        self.fonto = pg.font.Font(None, 50)
+        self.color = (0, 0, 255)
+        self.value = 0
+        self.img = self.fonto.render(f"Score: {self.value}", 0, self.color)
+        self.rct = self.img.get_rect()
+        self.rct.center = (100, HEIGHT-50)
+
+    def update(self, screen: pg.Surface):
+        """
+        現在のスコアを画面に表示する
+        引数 screen：画面Surface
+        """
+        self.img = self.fonto.render(f"Score: {self.value}", 0, self.color)
         screen.blit(self.img, self.rct)
 
 
@@ -144,9 +180,12 @@ def main():
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
     bg_img = pg.image.load("fig/pg_bg.jpg")
+
     bird = Bird((300, 200))
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
     beam = None
+    score = Score()
+
     clock = pg.time.Clock()
     tmr = 0
 
@@ -154,40 +193,54 @@ def main():
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return
+
+            # スペースキー押下でビームを生成
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
                 beam = Beam(bird)
 
         screen.blit(bg_img, [0, 0])
 
         for i, bomb in enumerate(bombs):
+
             # ビームと爆弾の衝突判定
             if beam is not None:
                 if beam.rct.colliderect(bomb.rct):
                     bombs[i] = None
                     beam = None
                     bird.change_img(6, screen)
+                    score.value += 1
                     continue
 
             # こうかとんと爆弾の衝突判定
             if bird.rct.colliderect(bomb.rct):
                 bird.change_img(8, screen)
+
+                # ゲームオーバー画面
                 fonto = pg.font.Font(None, 80)
                 txt = fonto.render("Game Over", True, (255, 0, 0))
                 screen.blit(txt, [WIDTH//2-150, HEIGHT//2])
+
                 pg.display.update()
                 time.sleep(1)
                 return
 
+        # 消滅した爆弾をリストから除外
         bombs = [bomb for bomb in bombs if bomb is not None]
 
+        # こうかとんの位置更新
         key_lst = pg.key.get_pressed()
         bird.update(key_lst, screen)
 
+        # ビームの位置更新
         if beam is not None:
             beam.update(screen)
 
+        # 爆弾の位置更新
         for bomb in bombs:
             bomb.update(screen)
+
+        # スコア表示
+        score.update(screen)
 
         pg.display.update()
         tmr += 1
